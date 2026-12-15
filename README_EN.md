@@ -95,12 +95,16 @@ To blend voices, use `{"a":"zf_001","b":"zm_010","weight":70}` as the value of `
 2. Open `chrome://extensions` in Chrome and enable **Developer mode**.
 3. Click **Load unpacked** and select the extracted folder that directly contains `manifest.json`.
 
+### Interface language
+
+The popup follows Chrome by default. It uses Simplified Chinese for Chinese browser locales and English otherwise. At the bottom of the popup, use **Interface language** (界面语言) to choose **Match Chrome**, **English** or **简体中文**. Switching reloads the popup and updates the context menu. Your saved voice, favorites, speed and server settings stay the same. Chrome controls the language of the extension listing and keyboard shortcut descriptions.
+
 ### Connect to your server
 
-1. Open **自然朗读** from the Chrome toolbar and expand **语音服务器** (Speech server).
+1. Open **Natural Read Aloud** (自然朗读) from the Chrome toolbar and expand **语音服务器** (Speech server).
 2. Enter a trusted HTTPS origin such as `https://tts.example.com`. Include only the scheme, host and optional port. The extension adds the API path.
 3. Paste the contents of your server token file into **访问令牌** (Access token). Click **连接** (Connect) and grant Chrome permission to access that server.
-4. When you see **服务已连接，可以开始朗读。** (Connected), click **试听** (Preview). You can also select text on a web page, right-click and choose **自然朗读**.
+4. When you see **Connected. Ready to read.** (服务已连接，可以开始朗读。), click **试听** (Preview). You can also select text on a web page, right-click and choose **Natural Read Aloud** (自然朗读).
 
 The extension checks your token with `GET /v1/status`. If you see HTTP 401, compare the token with the file on your server. The extension saves connection settings in your Chrome profile. The public ZIP contains no preset server or token.
 

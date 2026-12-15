@@ -1,3 +1,4 @@
+import { t, initLanguage, playbackMessage } from "./i18n.js";
 import {
   DEFAULT_SETTINGS, IDLE, PREVIEW_LIMIT, parseVoice, previewFor, readFavorites,
   readSettings, voiceKey, voiceLabel, voiceLanguage,
@@ -29,14 +30,15 @@ const tokenInput = document.querySelector("#token");
 const cacheCapacity = document.querySelector("#cache-capacity");
 const cacheSave = document.querySelector("#save-cache");
 const cacheStatus = document.querySelector("#cache-status");
-const settings = await chrome.storage.local.get({ ...DEFAULT_SETTINGS, favoriteVoices: [] });
+const settings = await chrome.storage.local.get({ ...DEFAULT_SETTINGS, favoriteVoices: [], uiLanguage: "auto" });
+initLanguage(settings.uiLanguage);
 let selectedVoice = readSettings(settings).voice;
 let favorites = readFavorites(settings.favoriteVoices);
 let voiceIds = new Set(LEGACY_VOICE_IDS);
 let comparisonA = "zf_001";
 let comparisonB = "zm_010";
 let pickerTarget = "main";
-let catalogNotice = "连接语音服务器后可查看完整音色目录。";
+let catalogNotice = t("连接语音服务器后可查看完整音色目录。");
 
 const picker = createVoicePicker({
   select: selectFromPicker,
@@ -46,11 +48,12 @@ const picker = createVoicePicker({
 });
 
 function show(state = IDLE) {
+  state = { ...state, message: playbackMessage(state.message) };
   status.textContent = state.message;
   status.dataset.phase = state.phase;
   transport.hidden = !["loading", "playing", "paused"].includes(state.phase);
   toggle.hidden = state.phase === "loading";
-  toggle.textContent = state.phase === "paused" ? "继续" : "暂停";
+  toggle.textContent = state.phase === "paused" ? t("继续") : t("暂停");
   picker.playback(state);
 }
 
@@ -63,9 +66,10 @@ function showVoices() {
   voice.title = voiceLabel(selectedVoice);
   const saved = favorites.has(voiceKey(selectedVoice));
   favorite.disabled = selectedVoice === "auto";
-  favorite.textContent = saved ? "已收藏" : "收藏";
+  favorite.textContent = saved ? t("已收藏") : t("收藏");
   favorite.setAttribute("aria-pressed", saved);
-  favorite.title = saved ? "取消收藏" : "收藏当前音色";
+  favorite.title = saved ? t("取消收藏") : t("收藏当前音色");
+  favorite.setAttribute("aria-label", favorite.title);
 }
 
 function canUseVoice(value) {
@@ -82,14 +86,14 @@ function validSecondVoice(value) {
 
 function showComparison() {
   const labelA = voiceLabel(comparisonA);
-  const labelB = comparisonB ? voiceLabel(comparisonB) : "选择音色 B";
+  const labelB = comparisonB ? voiceLabel(comparisonB) : t("选择音色 B");
   document.querySelector("#voice-a-name").textContent = labelA;
   document.querySelector("#voice-b-name").textContent = labelB;
   voiceA.title = labelA;
   voiceB.title = labelB;
   listenA.disabled = !canUseVoice(comparisonA);
   voiceB.disabled = ![...voiceIds].some(validSecondVoice);
-  voiceB.title = voiceB.disabled ? "当前模型和语言只有一种音色" : labelB;
+  voiceB.title = voiceB.disabled ? t("当前模型和语言只有一种音色") : labelB;
   listenB.disabled = !canUseVoice(comparisonB);
   const canBlend = !listenA.disabled && !listenB.disabled;
   listenBlend.disabled = !canBlend;
@@ -114,7 +118,7 @@ function pickerOptions() {
 
 function openPicker(target, opener, view = "all") {
   pickerTarget = target;
-  const title = { main: "选择音色", a: "选择音色 A", b: "选择音色 B" }[target];
+  const title = { main: t("选择音色"), a: t("选择音色 A"), b: t("选择音色 B") }[target];
   picker.open(opener, title, view, pickerOptions());
 }
 
@@ -134,7 +138,7 @@ function selectFromPicker(value) {
 function showRatio() {
   const weight = Number(blendWeight.value);
   blendRatio.value = `A ${weight}% / B ${100 - weight}%`;
-  blendWeight.setAttribute("aria-valuetext", `A 占 ${weight}%，B 占 ${100 - weight}%`);
+  blendWeight.setAttribute("aria-valuetext", blendRatio.value);
 }
 
 function showBlend(voice) {
@@ -154,7 +158,7 @@ async function saveSettings(values) {
   try {
     await chrome.storage.local.set(values);
   } catch {
-    show({ phase: "error", message: "设置保存失败，请重新打开面板后重试。" });
+    show({ phase: "error", message: t("设置保存失败，请重新打开面板后重试。") });
   }
 }
 
@@ -168,7 +172,7 @@ async function send(command, extra = {}) {
   try {
     await chrome.runtime.sendMessage({ target: "background", command, ...extra });
   } catch {
-    show({ phase: "error", message: "操作失败，请重新打开面板后重试。" });
+    show({ phase: "error", message: t("操作失败，请重新打开面板后重试。") });
   }
 }
 
@@ -182,7 +186,7 @@ void getCacheCapacity().then(capacity => {
   cacheCapacity.value = capacity;
   cacheCapacity.disabled = false;
   cacheSave.disabled = false;
-}).catch(() => showCacheStatus("无法读取缓存设置。"));
+}).catch(() => showCacheStatus(t("无法读取缓存设置。")));
 
 cacheCapacity.addEventListener("input", () => showCacheStatus(""));
 document.querySelector("#cache-settings").addEventListener("submit", async event => {
@@ -191,9 +195,9 @@ document.querySelector("#cache-settings").addEventListener("submit", async event
   try {
     const capacity = cacheCapacity.valueAsNumber;
     await setCacheCapacity(capacity);
-    showCacheStatus(capacity ? "已保存。" : "已关闭并清空缓存。");
+    showCacheStatus(capacity ? t("已保存。") : t("已关闭并清空缓存。"));
   } catch {
-    showCacheStatus("缓存设置保存失败，请重试。");
+    showCacheStatus(t("缓存设置保存失败，请重试。"));
   } finally {
     cacheSave.disabled = false;
   }
@@ -215,13 +219,13 @@ if (connection) {
 
 async function refreshCatalog(currentConnection) {
   voiceIds = new Set(LEGACY_VOICE_IDS);
-  catalogNotice = "正在读取服务器音色目录…";
+  catalogNotice = t("正在读取服务器音色目录…");
   picker.update(pickerOptions());
   try {
     const response = await authorizedRequest(currentConnection, "/v1/voices", { signal: AbortSignal.timeout(5_000) });
     if (connection !== currentConnection) return;
     if (response.status === 404) {
-      catalogNotice = "语音服务器支持基础音色。更新服务后可查看完整目录。";
+      catalogNotice = t("语音服务器支持基础音色。更新服务后可查看完整目录。");
     } else {
       if (!response.ok) throw new Error("Voice catalog unavailable");
       const { voices } = await response.json();
@@ -231,7 +235,7 @@ async function refreshCatalog(currentConnection) {
     }
   } catch {
     if (connection !== currentConnection) return;
-    catalogNotice = "暂时无法读取音色目录。可在「语音服务器」中重新连接。";
+    catalogNotice = t("暂时无法读取音色目录。可在「语音服务器」中重新连接。");
   }
   if (!comparisonB) comparisonB = [...voiceIds].find(validSecondVoice);
   showComparison();
@@ -241,7 +245,13 @@ async function refreshCatalog(currentConnection) {
 document.querySelector("#connect").addEventListener("click", async () => {
   try {
     const address = serverInput.value.trim();
-    const sameServer = connection?.server === new URL(address).origin;
+    let originURL;
+    try {
+      originURL = new URL(address);
+    } catch {
+      throw new Error(t("请输入 HTTPS 服务地址和有效的访问令牌。"));
+    }
+    const sameServer = connection?.server === originURL.origin;
     const value = validateConnection({
       server: address,
       token: tokenInput.value.trim() || (sameServer ? connection.token : ""),
@@ -249,13 +259,13 @@ document.querySelector("#connect").addEventListener("click", async () => {
     const origin = `https://${new URL(value.server).hostname}/*`;
     if (!await chrome.permissions.request({ origins: [origin] })) return;
     const response = await authorizedRequest(value, "/v1/status", { signal: AbortSignal.timeout(8_000) });
-    if (!response.ok) throw new Error(`连接失败（HTTP ${response.status}）。`);
+    if (!response.ok) throw new Error(`${t("连接失败")} (HTTP ${response.status})`);
     await chrome.storage.local.set({ connection: value });
     connection = value;
     void refreshCatalog(value);
     tokenInput.value = "";
     connectionPanel.open = false;
-    show({ phase: "idle", message: "服务已连接，可以开始朗读。" });
+    show({ phase: "idle", message: t("服务已连接，可以开始朗读。") });
   } catch (error) {
     show({ phase: "error", message: error.message });
   }

@@ -1,25 +1,26 @@
+import { t, resultCount } from "./i18n.js";
 import { setupTraits, showProfile } from "./profile-panel.js";
 import { matchesProfile, profileFor } from "./voice-profile.js";
-import { voiceKey, voiceLabel } from "./settings.js";
+import { voiceKey, voiceLabel, voiceName } from "./settings.js";
 import { GENDER_LABELS, getVoice, LANGUAGE_LABELS } from "./voices.js";
 
 function describe(voice) {
-  if (voice === "auto") return { name: voiceLabel(voice), search: "自动选择 auto", languages: [], genders: [] };
+  if (voice === "auto") return { name: voiceLabel(voice), search: voiceLabel(voice).toLowerCase() + " auto", languages: [], genders: [] };
   const parts = typeof voice === "string" ? [getVoice(voice)] : [getVoice(voice.a), getVoice(voice.b)];
   const languages = [...new Set(parts.map(part => part.language))];
   const genders = [...new Set(parts.map(part => part.gender))];
-  const accents = languages.map(item => LANGUAGE_LABELS[item]);
-  const genderNames = genders.map(item => GENDER_LABELS[item]);
+  const accents = languages.map(item => t(LANGUAGE_LABELS[item]));
+  const genderNames = genders.map(item => t(GENDER_LABELS[item]));
   const info = [...accents, ...genderNames];
-  const name = typeof voice === "string" ? parts[0].name : voiceLabel(voice).replace("融合 · ", "");
+  const name = typeof voice === "string" ? voiceName(voice) : voiceLabel(voice).replace(t("融合") + " · ", "");
   const ids = parts.map(part => part.id);
   const details = typeof voice === "string" && parts[0].language === "zh" ? accents : info;
   return {
     name,
     languages,
     genders,
-    details: [...details, typeof voice === "string" ? voice : "融合音色"].join(" · "),
-    search: [name, ...Object.values(profileFor(voice)?.tags ?? {}), ...info, ...ids, ...languages, ...genders, typeof voice === "string" ? "" : "融合音色"]
+    details: [...details, typeof voice === "string" ? voice : t("融合音色")].join(" · "),
+    search: [name, ...Object.values(profileFor(voice)?.tags ?? {}).map(t), ...info, ...ids, ...languages, ...genders, typeof voice === "string" ? "" : t("融合音色")]
       .join(" ").toLowerCase(),
   };
 }
@@ -87,32 +88,32 @@ export function createVoicePicker({ select, preview, favorite, stop }) {
     choose.append(name);
     if (metadata.details || !available) {
       const details = document.createElement("small");
-      details.textContent = available ? metadata.details : "当前服务器未安装";
+      details.textContent = available ? metadata.details : t("当前服务器未安装");
       choose.append(details);
     }
-    const listen = action("试听", `试听 ${label}`, () => preview(voice));
+    const listen = action(t("试听"), t("试听") + " " + label, () => preview(voice));
     listen.className = "quiet";
     listen.dataset.action = "preview";
     listen.disabled = !available;
     item.append(choose, listen);
     const profile = profileFor(voice);
     if (profile && available) {
-      const info = action("详情", "查看详情 " + label, () => detailsFor(voice));
+      const info = action(t("详情"), t("查看详情") + " " + label, () => detailsFor(voice));
       info.className = "quiet";
       info.dataset.action = "details";
       item.append(info);
       const tags = Object.values(profile.tags);
       if (tags.length) {
         const summary = document.createElement("small");
-        summary.textContent = tags.join(" · ");
+        summary.textContent = tags.map(t).join(" · ");
         summary.className = "voice-tags";
         item.append(summary);
       }
     }
     if (voice !== "auto") {
       const saved = data.favoriteKeys.has(key);
-      const caption = saved ? (view === "favorites" ? "移除" : "已收藏") : "收藏";
-      const save = action(caption, `${saved ? "移除收藏" : "收藏"} ${label}`, () => favorite(voice, !saved));
+      const caption = saved ? (view === "favorites" ? t("移除") : t("已收藏")) : t("收藏");
+      const save = action(caption, `${saved ? t("移除收藏") : t("收藏")} ${label}`, () => favorite(voice, !saved));
       save.className = "quiet";
       save.dataset.action = "favorite";
       save.setAttribute("aria-pressed", saved);
@@ -136,10 +137,10 @@ export function createVoicePicker({ select, preview, favorite, stop }) {
     const empty = document.createElement("li");
     empty.className = "catalog-empty";
     empty.textContent = view === "favorites" && !items.length
-      ? "还没有可选的收藏。可在「全部音色」里收藏喜欢的音色。"
-      : "没有匹配的音色，试试更换关键词或筛选条件。";
+      ? t("还没有可选的收藏。可在「全部音色」里收藏喜欢的音色。")
+      : t("没有匹配的音色，试试更换关键词或筛选条件。");
     results.replaceChildren(...(filtered.length ? filtered.map(row) : [empty]));
-    count.textContent = `${filtered.length} 个${view === "favorites" ? "收藏" : "选项"}`;
+    count.textContent = resultCount(filtered.length, view === "favorites");
     notice.textContent = data.notice;
     notice.hidden = !data.notice;
     results.scrollTop = resetScroll ? 0 : offset;

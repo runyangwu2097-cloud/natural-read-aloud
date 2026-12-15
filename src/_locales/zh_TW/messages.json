@@ -1,0 +1,14 @@
+{
+  "appName": {
+    "message": "自然朗讀"
+  },
+  "description": {
+    "message": "透過自有語音伺服器朗讀選取的多語言文字。"
+  },
+  "read": {
+    "message": "朗讀選取的文字"
+  },
+  "stop": {
+    "message": "停止朗讀"
+  }
+}

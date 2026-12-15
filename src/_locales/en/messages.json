@@ -1,0 +1,14 @@
+{
+  "appName": {
+    "message": "Natural Read Aloud"
+  },
+  "description": {
+    "message": "Read selected text aloud in multiple languages with your own speech server."
+  },
+  "read": {
+    "message": "Read selected text aloud"
+  },
+  "stop": {
+    "message": "Stop reading"
+  }
+}

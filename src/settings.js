@@ -1,3 +1,4 @@
+import { t } from "./i18n.js";
 import { getVoice, LANGUAGE_LABELS } from "./voices.js";
 
 export const DEFAULT_SETTINGS = { voice: "auto", speed: 1 };
@@ -25,14 +26,19 @@ export function voiceKey(voice) {
   return typeof voice === "string" ? voice : `${voice.a}|${voice.b}|${voice.weight}`;
 }
 
+export function voiceName(id) {
+  const { name } = getVoice(id);
+  return name.replace(/^(女声|男声) /, (_, gender) => t(gender) + " ");
+}
+
 export function voiceLabel(voice) {
-  if (voice === "auto") return "自动选择";
+  if (voice === "auto") return t("自动选择");
   if (typeof voice === "string") {
-    const { name, language } = getVoice(voice);
-    return `${LANGUAGE_LABELS[language]} · ${name}`;
+    const { language } = getVoice(voice);
+    return `${t(LANGUAGE_LABELS[language])} · ${voiceName(voice)}`;
   }
   const { a, b, weight } = voice;
-  return `融合 · ${getVoice(a).name} ${weight}% / ${getVoice(b).name} ${100 - weight}%`;
+  return `${t("融合")} · ${voiceName(a)} ${weight}% / ${voiceName(b)} ${100 - weight}%`;
 }
 
 export function readFavorites(values) {
