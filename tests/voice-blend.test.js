@@ -1,8 +1,22 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { KokoroTTS } from "@uzen/kokoro-js";
 
 import { blendStyle } from "../server/voice-blend.js";
-import { chooseVoice, parseVoice, readFavorites, readSettings, voiceKey } from "../src/settings.js";
+import { chooseVoice, parseVoice, readFavorites, readSettings, voiceKey, voiceLabel } from "../src/settings.js";
+import { VOICE_CATALOG } from "../src/voices.js";
+
+test("the built-in catalog has every voice supported by the pinned Kokoro runtime", () => {
+  const { voices } = new KokoroTTS(null, null);
+  assert.deepEqual(VOICE_CATALOG.map(({ id }) => id).sort(), Object.keys(voices).sort());
+  for (const voice of VOICE_CATALOG) {
+    assert.equal(voice.language, voices[voice.id].language);
+    assert.equal(voice.gender, voices[voice.id].gender.toLowerCase());
+    assert.equal(parseVoice(voice.id), voice.id);
+  }
+  assert.equal(voiceLabel("zf_099"), "普通话 · 女声 099");
+  assert.equal(parseVoice("zf_100"), null);
+});
 
 test("saved presets and same-language blends round-trip", () => {
   const mix = { a: "zf_001", b: "zm_010", weight: 70 };

@@ -1,14 +1,20 @@
 import {
-  DEFAULT_SETTINGS, IDLE, PREVIEW_LIMIT, VOICES, parseVoice, previewFor, readFavorites,
+  DEFAULT_SETTINGS, IDLE, PREVIEW_LIMIT, parseVoice, previewFor, readFavorites,
   readSettings, voiceKey, voiceLabel, voiceLanguage,
 } from "./settings.js";
 import { authorizedRequest, loadConnection, validateConnection } from "./connection.js";
 import { getCacheCapacity, MAX_CACHE_CAPACITY, setCacheCapacity } from "./audio-cache.js";
+import { createVoicePicker } from "./voice-picker.js";
+import { getVoice, LEGACY_VOICE_IDS } from "./voices.js";
 
 const voice = document.querySelector("#voice");
 const favorite = document.querySelector("#favorite");
 const voiceA = document.querySelector("#voice-a");
 const voiceB = document.querySelector("#voice-b");
+const listenA = document.querySelector("#listen-a");
+const listenB = document.querySelector("#listen-b");
+const listenBlend = document.querySelector("#listen-blend");
+const useBlend = document.querySelector("#use-blend");
 const sample = document.querySelector("#sample");
 const blendWeight = document.querySelector("#blend-weight");
 const blendRatio = document.querySelector("#blend-ratio");
@@ -23,11 +29,21 @@ const tokenInput = document.querySelector("#token");
 const cacheCapacity = document.querySelector("#cache-capacity");
 const cacheSave = document.querySelector("#save-cache");
 const cacheStatus = document.querySelector("#cache-status");
-const presets = Object.keys(VOICES);
-const speakers = presets.filter(voiceLanguage);
 const settings = await chrome.storage.local.get({ ...DEFAULT_SETTINGS, favoriteVoices: [] });
 let selectedVoice = readSettings(settings).voice;
 let favorites = readFavorites(settings.favoriteVoices);
+let voiceIds = new Set(LEGACY_VOICE_IDS);
+let comparisonA = "zf_001";
+let comparisonB = "zm_010";
+let pickerTarget = "main";
+let catalogNotice = "连接语音服务器后可查看完整音色目录。";
+
+const picker = createVoicePicker({
+  select: selectFromPicker,
+  preview: value => void send("preview", { voice: value }),
+  favorite: (value, saved) => void send("favorite", { voice: value, favorite: saved }),
+  stop: () => void send("stop"),
+});
 
 function show(state = IDLE) {
   status.textContent = state.message;
@@ -35,6 +51,7 @@ function show(state = IDLE) {
   transport.hidden = !["loading", "playing", "paused"].includes(state.phase);
   toggle.hidden = state.phase === "loading";
   toggle.textContent = state.phase === "paused" ? "继续" : "暂停";
+  picker.playback(state);
 }
 
 function showRate() {
@@ -42,26 +59,72 @@ function showRate() {
 }
 
 function showVoices() {
-  voice.replaceChildren();
-  if (favorites.size) {
-    const group = document.createElement("optgroup");
-    group.label = "已收藏";
-    for (const [key, value] of favorites) group.append(new Option(voiceLabel(value), key));
-    voice.append(group);
-  }
-  const key = voiceKey(selectedVoice);
-  if (typeof selectedVoice === "object" && !favorites.has(key)) {
-    voice.add(new Option(voiceLabel(selectedVoice), key));
-  }
-  for (const preset of presets) {
-    if (!favorites.has(preset)) voice.add(new Option(VOICES[preset], preset));
-  }
-  voice.value = key;
-  const saved = favorites.has(key);
+  document.querySelector("#voice-name").textContent = voiceLabel(selectedVoice);
+  voice.title = voiceLabel(selectedVoice);
+  const saved = favorites.has(voiceKey(selectedVoice));
   favorite.disabled = selectedVoice === "auto";
   favorite.textContent = saved ? "已收藏" : "收藏";
   favorite.setAttribute("aria-pressed", saved);
   favorite.title = saved ? "取消收藏" : "收藏当前音色";
+}
+
+function canUseVoice(value) {
+  if (!value) return false;
+  if (typeof value === "string") return value === "auto" || voiceIds.has(value);
+  return voiceIds.has(value.a) && voiceIds.has(value.b);
+}
+
+function validSecondVoice(value) {
+  return value !== comparisonA && voiceLanguage(value) === voiceLanguage(comparisonA);
+}
+
+function showComparison() {
+  const labelA = voiceLabel(comparisonA);
+  const labelB = comparisonB ? voiceLabel(comparisonB) : "选择音色 B";
+  document.querySelector("#voice-a-name").textContent = labelA;
+  document.querySelector("#voice-b-name").textContent = labelB;
+  voiceA.title = labelA;
+  voiceB.title = labelB;
+  listenA.disabled = !canUseVoice(comparisonA);
+  listenB.disabled = !canUseVoice(comparisonB);
+  const canBlend = !listenA.disabled && !listenB.disabled;
+  listenBlend.disabled = !canBlend;
+  useBlend.disabled = !canBlend;
+  blendWeight.disabled = !canBlend;
+  showRatio();
+}
+
+function pickerOptions() {
+  const presetAllowed = value => pickerTarget !== "b" || validSecondVoice(value);
+  const saved = [...favorites.values()].filter(value => pickerTarget === "main" ||
+    (typeof value === "string" && presetAllowed(value)));
+  const presets = [...voiceIds].filter(presetAllowed);
+  if (pickerTarget === "main") presets.unshift("auto");
+  const entry = value => ({ voice: value, available: canUseVoice(value) });
+  return {
+    voices: presets.map(entry), favorites: saved.map(entry), favoriteKeys: favorites,
+    selected: { main: selectedVoice, a: comparisonA, b: comparisonB }[pickerTarget],
+    notice: catalogNotice,
+  };
+}
+
+function openPicker(target, opener, view = "all") {
+  pickerTarget = target;
+  const title = { main: "选择音色", a: "选择音色 A", b: "选择音色 B" }[target];
+  picker.open(opener, title, view, pickerOptions());
+}
+
+function selectFromPicker(value) {
+  if (pickerTarget === "main") {
+    if (typeof value === "object") showBlend(value);
+    setVoice(value);
+  } else if (pickerTarget === "a") {
+    const b = canUseVoice(comparisonB) ? comparisonB : undefined;
+    showBlend({ a: value, b, weight: blendWeight.value });
+  } else {
+    comparisonB = value;
+    showComparison();
+  }
 }
 
 function showRatio() {
@@ -70,24 +133,17 @@ function showRatio() {
   blendWeight.setAttribute("aria-valuetext", `A 占 ${weight}%，B 占 ${100 - weight}%`);
 }
 
-function showSecondVoice(previous) {
-  const candidates = speakers.filter(preset => preset !== voiceA.value &&
-    voiceLanguage(preset) === voiceLanguage(voiceA.value));
-  voiceB.replaceChildren(...candidates.map(preset => new Option(VOICES[preset], preset)));
-  voiceB.value = candidates.includes(previous) ? previous : candidates[0];
-}
-
 function showBlend(voice) {
   const { a, b, weight } = voice;
-  if (!sample.value || sample.value === previewFor(voiceA.value)) sample.value = previewFor(a);
-  voiceA.value = a;
-  showSecondVoice(b);
+  if (!sample.value.trim() || sample.value === previewFor(comparisonA)) sample.value = previewFor(a);
+  comparisonA = a;
+  comparisonB = validSecondVoice(b) ? b : [...voiceIds].find(validSecondVoice);
   blendWeight.value = weight;
-  showRatio();
+  showComparison();
 }
 
 function currentBlend() {
-  return parseVoice({ a: voiceA.value, b: voiceB.value, weight: Number(blendWeight.value) });
+  return parseVoice({ a: comparisonA, b: comparisonB, weight: Number(blendWeight.value) });
 }
 
 async function saveSettings(values) {
@@ -139,18 +195,44 @@ document.querySelector("#cache-settings").addEventListener("submit", async event
   }
 });
 
-for (const preset of speakers) voiceA.add(new Option(VOICES[preset], preset));
 sample.maxLength = PREVIEW_LIMIT;
 showVoices();
 showBlend(typeof selectedVoice === "object" ? selectedVoice : {
-  a: selectedVoice === "auto" ? speakers[0] : selectedVoice, weight: 50,
+  a: selectedVoice === "auto" ? comparisonA : selectedVoice, weight: 50,
 });
 speed.value = readSettings(settings).speed;
 showRate();
 show((await chrome.storage.session.get("playback")).playback);
 let connection = await loadConnection();
-if (connection) serverInput.value = connection.server;
-else connectionPanel.open = true;
+if (connection) {
+  serverInput.value = connection.server;
+  void refreshCatalog(connection);
+} else connectionPanel.open = true;
+
+async function refreshCatalog(currentConnection) {
+  voiceIds = new Set(LEGACY_VOICE_IDS);
+  catalogNotice = "正在读取服务器音色目录…";
+  picker.update(pickerOptions());
+  try {
+    const response = await authorizedRequest(currentConnection, "/v1/voices", { signal: AbortSignal.timeout(5_000) });
+    if (connection !== currentConnection) return;
+    if (response.status === 404) {
+      catalogNotice = "语音服务器支持基础音色。更新服务后可查看完整目录。";
+    } else {
+      if (!response.ok) throw new Error("Voice catalog unavailable");
+      const { voices } = await response.json();
+      if (connection !== currentConnection) return;
+      voiceIds = new Set(voices.map(({ id }) => id).filter(id => getVoice(id)));
+      catalogNotice = "";
+    }
+  } catch {
+    if (connection !== currentConnection) return;
+    catalogNotice = "暂时无法读取音色目录。可在「语音服务器」中重新连接。";
+  }
+  if (!comparisonB) comparisonB = [...voiceIds].find(validSecondVoice);
+  showComparison();
+  picker.update(pickerOptions());
+}
 
 document.querySelector("#connect").addEventListener("click", async () => {
   try {
@@ -166,6 +248,7 @@ document.querySelector("#connect").addEventListener("click", async () => {
     if (!response.ok) throw new Error(`连接失败（HTTP ${response.status}）。`);
     await chrome.storage.local.set({ connection: value });
     connection = value;
+    void refreshCatalog(value);
     tokenInput.value = "";
     connectionPanel.open = false;
     show({ phase: "idle", message: "服务已连接，可以开始朗读。" });
@@ -179,33 +262,28 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (area === "local" && changes.favoriteVoices) {
     favorites = readFavorites(changes.favoriteVoices.newValue);
     showVoices();
+    picker.update(pickerOptions());
   }
 });
-voice.addEventListener("change", () => {
-  const value = favorites.get(voice.value) ?? parseVoice(voice.value);
-  if (!value) return;
-  if (typeof value === "object") showBlend(value);
-  setVoice(value);
-});
+voice.addEventListener("click", () => openPicker("main", voice));
+const myFavorites = document.querySelector("#my-favorites");
+myFavorites.addEventListener("click", () => openPicker("main", myFavorites, "favorites"));
+voiceA.addEventListener("click", () => openPicker("a", voiceA));
+voiceB.addEventListener("click", () => openPicker("b", voiceB));
 favorite.addEventListener("click", () => {
   void send("favorite", { voice: selectedVoice, favorite: !favorites.has(voiceKey(selectedVoice)) });
 });
-voiceA.addEventListener("change", () => {
-  const previous = voiceB.value;
-  if (!sample.value.trim() || sample.value === previewFor(previous)) sample.value = previewFor(voiceA.value);
-  showSecondVoice(previous);
-});
 blendWeight.addEventListener("input", showRatio);
-document.querySelector("#listen-a").addEventListener("click", () => {
-  void send("preview", { voice: voiceA.value, text: sample.value });
+listenA.addEventListener("click", () => {
+  void send("preview", { voice: comparisonA, text: sample.value });
 });
-document.querySelector("#listen-b").addEventListener("click", () => {
-  void send("preview", { voice: voiceB.value, text: sample.value });
+listenB.addEventListener("click", () => {
+  void send("preview", { voice: comparisonB, text: sample.value });
 });
-document.querySelector("#listen-blend").addEventListener("click", () => {
+listenBlend.addEventListener("click", () => {
   void send("preview", { voice: currentBlend(), text: sample.value });
 });
-document.querySelector("#use-blend").addEventListener("click", () => setVoice(currentBlend()));
+useBlend.addEventListener("click", () => setVoice(currentBlend()));
 speed.addEventListener("input", showRate);
 speed.addEventListener("change", () => {
   void saveSettings({ speed: Number(speed.value) });

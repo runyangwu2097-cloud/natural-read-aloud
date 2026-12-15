@@ -3,10 +3,10 @@ import { resolve } from "node:path";
 
 import { RawAudio, Tensor } from "@huggingface/transformers";
 import { KokoroTTS } from "@uzen/kokoro-js";
+import { VOICE_PACK_BYTES } from "../src/voices.js";
 
 const STYLE_WIDTH = 256;
 const LAST_STYLE_ROW = 509;
-const VOICE_BYTES = (LAST_STYLE_ROW + 1) * STYLE_WIDTH * Float32Array.BYTES_PER_ELEMENT;
 
 export function blendStyle(left, right, weight, tokenCount) {
   // Kokoro selects a row by phoneme length, excluding the two sentinel tokens.
@@ -44,7 +44,7 @@ export function createVoiceBlender(tts, voicePath) {
   function loadPack(voice) {
     if (!packs.has(voice)) {
       const pack = readFileSync(resolve(voicePath, `${voice}.bin`));
-      if (pack.length !== VOICE_BYTES) throw new Error("Unexpected Kokoro voice pack size.");
+      if (pack.length !== VOICE_PACK_BYTES) throw new Error("Unexpected Kokoro voice pack size.");
       packs.set(voice, pack);
     }
     return packs.get(voice);

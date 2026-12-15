@@ -1,6 +1,6 @@
 # 自然朗读
 
-选中网页文字后用「自然朗读」播报中文或英文。Chrome 扩展通过 HTTPS 把选中的文字发送到自有服务器，再播放返回的音频。
+选中网页文字后用「自然朗读」播报中文或英文。Chrome 扩展通过 HTTPS 把选中的文字发送到自有服务器，再播放返回的音频。语音 API 也可由脚本或 agent 直接调用。
 
 ## 目录
 
@@ -17,6 +17,8 @@
 ONNXRUNTIME_NODE_INSTALL=skip npm ci --omit=dev
 bash scripts/fetch-model.sh
 ```
+
+模型包含 100 个普通话音色、2 个美式英语音色和 1 个英式英语音色。已有部署更新代码后，重新运行 `bash scripts/fetch-model.sh` 并重启服务即可补齐音色。下载脚本会复用已有模型和音色文件。
 
 首次启动时生成令牌并启动服务。已有令牌时，直接使用现有文件执行最后一行。
 
@@ -35,13 +37,30 @@ TTS_API_TOKEN_FILE="$HOME/.config/natural-read-aloud/token" npm start
 sudo bash deployment/install-https.sh 203.0.113.10 ubuntu
 ```
 
+## 语音 API
+
 | 方法和路径 | 用途 |
 | --- | --- |
 | `GET /health` | 检查模型服务可用性 |
 | `GET /v1/status` | 验证令牌 |
+| `GET /v1/voices` | 查询服务器已安装的音色及语言、性别 |
 | `POST /v1/audio/speech` | 返回 WAV 音频 |
 
-`/v1/` 请求携带 `Authorization: Bearer <令牌>`。合成请求体为 JSON，例如 `{"input":"你好，欢迎使用自然朗读。","voice":"auto","speed":1}`。单请求支持最多 600 个字符，服务正忙时返回 HTTP 429。服务器日志不记录朗读原文或访问令牌。
+`/v1/` 请求携带 `Authorization: Bearer <令牌>`。在调用方的运行环境中设置 `TTS_BASE_URL` 和 `TTS_API_TOKEN`，然后查询音色或把合成结果保存为 WAV。
+
+```sh
+curl --fail --silent --show-error \
+  -H "Authorization: Bearer ${TTS_API_TOKEN}" \
+  "${TTS_BASE_URL%/}/v1/voices"
+
+curl --fail --silent --show-error \
+  -H "Authorization: Bearer ${TTS_API_TOKEN}" \
+  -H "Content-Type: application/json" \
+  --data-binary '{"input":"你好，欢迎使用自然朗读。","voice":"auto","speed":1}' \
+  "${TTS_BASE_URL%/}/v1/audio/speech" -o speech.wav
+```
+
+音色目录的 `voices` 数组包含 `id`、`name`、`language` 和 `gender`。合成时把 `voice` 设为目录中的 `id`，或使用默认值 `auto` 自动选择中英文音色。输入最多 600 个字符，语速接受 `0.75` 到 `1.35`，默认 `1`。HTTP 401 表示令牌无效，422 表示所选音色尚未安装，429 时按响应头 `Retry-After` 重试。服务器日志不记录朗读原文或访问令牌。
 
 融合时把 `voice` 改为 `{"a":"zf_001","b":"zm_010","weight":70}`，表示音色 A 占 70%，B 占 30%。两种音色须不同，且同属普通话或英语。英语音色会沿用 A 的读音规则。使用融合需要同步更新扩展和服务器代码。
 
@@ -64,9 +83,10 @@ sudo bash deployment/install-https.sh 203.0.113.10 ubuntu
 
 工具栏面板支持试听、换音色、调语速、暂停和停止。macOS 可用 `⌥⇧R` 朗读、`⌥⇧S` 停止。
 
+- 点击「音色」打开自定义选择器，可按名称或 ID 搜索，也可按语言、英语口音和女声、男声筛选。
 - 展开「试听对比与融合」，选择 A、B 音色，用同一段文字和语速分别试听。可以替换示例文字。
 - 拖动「融合比例」，点「试听融合」确认效果，再点「使用融合音色」用于网页朗读。
-- 点音色旁的「收藏」保存当前音色。普通音色和融合音色都能收藏，下次可以在音色下拉菜单中直接选用。再次点击「已收藏」可取消。
+- 「我的收藏」集中展示收藏的预设和融合音色，可以试听、选用和移除。也可以在音色列表收藏任一预设，或在面板上收藏当前音色。
 - 展开「音频缓存」可以调整保留段数，默认 5 段，可设为 0 到 50。重复播放同一段文字且音色、语速和服务器连接一致时，直接播放当前浏览器保存的音频。缓存满时先移除最久未播放的一段，设为 0 会关闭和清空缓存。
 
 ### 从源码构建

@@ -48,6 +48,7 @@ async function generate(segment, session, connection) {
     response = await request();
   }
   if (response.status === 401) throw new Error("访问令牌无效，请检查连接设置。");
+  if (response.status === 422) throw new Error("语音服务器尚未安装所选音色。");
   if (response.status === 400 && typeof session.voice === "object") {
     throw new Error("语音服务器无法合成融合音色，请检查服务版本。");
   }
