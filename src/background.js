@@ -140,7 +140,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
       if (!voice || typeof text !== "string" || !text.trim() || text.length > PREVIEW_LIMIT) {
         throw new Error(`请输入 1 到 ${PREVIEW_LIMIT} 字的试听文本。`);
       }
-      await play(text, { ...settings, voice });
+      await play(text, { ...settings, voice, speed: message.standard ? 1 : settings.speed });
     }).then(() => respond({ ok: true }));
     return true;
   }

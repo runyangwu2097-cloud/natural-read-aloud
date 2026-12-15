@@ -93,7 +93,7 @@
         <button type="button" data-view="all" aria-pressed="true">全部音色</button>
         <button type="button" data-view="favorites" aria-pressed="false">我的收藏</button>
       </div>
-      <input id="voice-search" type="search" aria-label="搜索名称或音色 ID" placeholder="搜索名称或音色 ID" autofocus>
+      <input id="voice-search" type="search" aria-label="搜索名称、ID 或声音特点" placeholder="搜索名称、ID 或声音特点" autofocus>
       <div class="catalog-filters" role="group" aria-label="语言与口音">
         <button type="button" data-language="" aria-pressed="true">不限语言</button>
         <button type="button" data-language="zh" aria-pressed="false">普通话</button>
@@ -111,9 +111,15 @@
         <button type="button" data-gender="female" aria-pressed="false">女声</button>
         <button type="button" data-gender="male" aria-pressed="false">男声</button>
       </div>
+      <details id="traits">
+        <summary>声音特点</summary>
+        <div id="trait-options"></div>
+        <button type="button" class="quiet" id="clear-traits">清除特点筛选</button>
+      </details>
       <p id="catalog-notice" class="catalog-note" hidden></p>
       <p id="catalog-count" class="catalog-note" role="status"></p>
       <ul id="catalog-results" aria-label="音色结果"></ul>
+      <div id="profile" hidden></div>
       <div id="catalog-transport" hidden>
         <p id="catalog-playback" class="catalog-note" role="status"></p>
         <button id="catalog-stop" class="quiet" type="button" hidden>停止</button>

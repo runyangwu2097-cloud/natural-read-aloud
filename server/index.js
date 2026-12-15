@@ -8,6 +8,7 @@ import { KokoroTTS } from "@uzen/kokoro-js";
 import { chooseVoice, parseVoice } from "../src/settings.js";
 import { multilingualEngine } from "./multilingual.js";
 import { getVoice, MULTILINGUAL_MODEL, VOICE_CATALOG, VOICE_PACK_BYTES } from "../src/voices.js";
+import { dimensions, matchesProfile, profileFor } from "../src/voice-profile.js";
 import { speechSegments } from "../src/text.js";
 import { createVoiceBlender } from "./voice-blend.js";
 import { wav } from "./wav.js";
@@ -85,8 +86,16 @@ const server = createServer({
   const [path, query] = url.split("?");
   if (method === "GET" && path === "/v1/voices") {
     const filters = new URLSearchParams(query);
-    const selected = voices.filter(voice => ["language", "gender", "model"].every(key =>
-      !filters.has(key) || voice[key] === filters.get(key)));
+    const traits = Object.fromEntries([...filters].filter(([key]) => Object.hasOwn(dimensions, key)));
+    const selected = voices
+      .filter(voice => ["language", "gender", "model"].every(key =>
+        !filters.has(key) || voice[key] === filters.get(key)))
+      .map(voice => {
+        const profile = profileFor(voice.id);
+        profile.similar = profile.similar.filter(id => availableVoices.has(id));
+        return { ...voice, profile };
+      })
+      .filter(voice => matchesProfile(voice.profile, traits));
     json(response, 200, { voices: selected });
     return;
   }

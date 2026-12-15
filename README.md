@@ -110,3 +110,25 @@ curl --fail --silent --show-error \
 用可访问远程 HTTPS 服务的个人扩展构建运行 `node scripts/smoke.mjs` 验证浏览器流程。
 
 模型来自 [Kokoro 1.1 中文 ONNX](https://huggingface.co/onnx-community/Kokoro-82M-v1.1-zh-ONNX)，第三方组件见 [THIRD_PARTY.md](THIRD_PARTY.md)。
+
+## 声音特点与相似音色
+
+在音色选择器展开「声音特点」，可叠加音高、语调、语速、停顿和亮度筛选，也能直接搜索标签。点「详情」查看实测值，选择对话、新闻、小说、技术或长句，以 1.0 倍速试听。相似音色使用当前场景的同一段话。自动选择和自定义融合音色没有预设画像。
+
+`GET /v1/voices` 的每个预设包含 `profile.metrics`、`profile.tags`、`profile.similar` 和五段 `profile.samples` 文本。调用者可将文本作为 `input`，配合音色 ID 和 `speed: 1` 调用合成接口。多个查询条件取交集，例如用以下命令查询声音偏低、语速舒缓的普通话音色。
+
+```sh
+curl -fsSG -H "Authorization: Bearer ${TTS_API_TOKEN}" \
+  --data-urlencode 'language=zh' --data-urlencode 'pitchHz=低沉' \
+  --data-urlencode 'charactersPerMinute=舒缓' "${TTS_BASE_URL%/}/v1/voices"
+```
+
+| 参数和指标 | 单位 | 可选标签 |
+| --- | --- | --- |
+| pitchHz | 基频中位数 Hz | 低沉、中音、高音 |
+| spanSemitones | 基频第 10 至 90 百分位的半音跨度 | 平稳、适中、起伏明显 |
+| charactersPerMinute | 每分钟字母或数字字符数，含句中停顿 | 舒缓、中速、偏快 |
+| pausePercent | 句中至少 150 毫秒的静音占比 % | 较少、适量、较多 |
+| centroidHz | 有声区间频谱质心 Hz | 柔暗、均衡、明亮 |
+
+画像基于固定样音，体现同语言内的相对差异。法语和意大利语样本不足三个，仅提供数值。相似列表最多三个，实际可选数量取决于语言、已安装音色及融合限制。自定义部署的模型精度可能影响结果。[分析和复现方法](scripts/study/README.md)
