@@ -18,7 +18,16 @@ ONNXRUNTIME_NODE_INSTALL=skip npm ci --omit=dev
 bash scripts/fetch-model.sh
 ```
 
-生成至少 32 字符的随机令牌并存到 `~/.config/natural-read-aloud/token`，将文件权限设为 `0600`。设置 `TTS_API_TOKEN_FILE` 后用 `npm start` 运行。模型服务监听 `127.0.0.1:18733`。使用 `deployment/natural-read-aloud.service` 时，Node 可执行文件在 `~/natural-read-aloud/runtime/node/bin/node`。
+首次启动时生成令牌并启动服务。已有令牌时，直接使用现有文件执行最后一行。
+
+```sh
+umask 077
+mkdir -p "$HOME/.config/natural-read-aloud"
+(set -C; openssl rand -hex 24 > "$HOME/.config/natural-read-aloud/token")
+TTS_API_TOKEN_FILE="$HOME/.config/natural-read-aloud/token" npm start
+```
+
+模型服务监听 `127.0.0.1:18733`。通过反向代理提供浏览器信任的 HTTPS 地址，并转发到这个端口。使用 `deployment/natural-read-aloud.service` 时，Node 可执行文件在 `~/natural-read-aloud/runtime/node/bin/node`。
 
 为公网测试配置 80 和 443 后，可以用 `deployment/install-https.sh` 在 Ubuntu 上设置 Nginx、IP 证书和自动续期。运行前确认用户服务已运行，并把示例 IP 和用户名换成实际值。
 
@@ -36,7 +45,26 @@ sudo bash deployment/install-https.sh 203.0.113.10 ubuntu
 
 ## Chrome 扩展
 
-运行 `npm ci` 和 `npm run build`，在 Chrome 的 `chrome://extensions` 加载 `extension/`，然后在面板输入服务器地址和令牌。选中文字后，右键点「自然朗读」。工具栏面板支持试听、换音色、调语速、暂停和停止。macOS 可用 `⌥⇧R` 朗读、`⌥⇧S` 停止。
+### 安装
+
+1. 在 [GitHub Releases](https://github.com/runyangwu2097-cloud/natural-read-aloud/releases/latest) 的 Assets 中下载以 `-chrome.zip` 结尾的安装包并解压。
+2. 在 Chrome 地址栏打开 `chrome://extensions`，开启「开发者模式」。
+3. 点击「加载已解压的扩展程序」，选择解压后直接包含 `manifest.json` 的 `natural-read-aloud` 文件夹。
+
+### 连接自己的语音服务器
+
+1. 点击 Chrome 工具栏里的「自然朗读」，展开「语音服务器」。
+2. 输入浏览器可信的 HTTPS 服务地址，例如 `https://tts.example.com`。填写协议、主机和可选端口即可，接口路径由扩展补齐。
+3. 将服务器令牌文件中的值填入「访问令牌」，点击「连接」，在 Chrome 的权限提示中允许访问该服务器。
+4. 看到「服务已连接，可以开始朗读。」后，点击「试听」，或在网页上选中文字并右键选择「自然朗读」。
+
+连接时扩展会请求 `GET /v1/status` 验证令牌。若看到 HTTP 401，核对填入的令牌与服务器上的文件是否一致。服务器地址和令牌保存在当前 Chrome 配置中，公开安装包提供空白配置。
+
+工具栏面板支持试听、换音色、调语速、暂停和停止。macOS 可用 `⌥⇧R` 朗读、`⌥⇧S` 停止。
+
+### 从源码构建
+
+运行 `npm ci` 和 `npm run build`，在 Chrome 中加载 `extension/`。
 
 个人构建可以用 `TTS_CONNECTION_FILE` 传入一个仅当前用户可读、含 `server` 和 `token` 字段的 JSON 文件。生成的 `extension/connection.json` 随个人扩展配置，不应分发或提交。通用构建请省略该变量。
 
