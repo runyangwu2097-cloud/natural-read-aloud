@@ -6,7 +6,8 @@ import { resolve } from "node:path";
 import { env } from "@huggingface/transformers";
 import { KokoroTTS } from "@uzen/kokoro-js";
 import { chooseVoice, parseVoice } from "../src/settings.js";
-import { VOICE_CATALOG, VOICE_PACK_BYTES } from "../src/voices.js";
+import { multilingualEngine } from "./multilingual.js";
+import { getVoice, MULTILINGUAL_MODEL, VOICE_CATALOG, VOICE_PACK_BYTES } from "../src/voices.js";
 import { speechSegments } from "../src/text.js";
 import { createVoiceBlender } from "./voice-blend.js";
 import { wav } from "./wav.js";
@@ -14,7 +15,9 @@ import { wav } from "./wav.js";
 const modelId = "onnx-community/Kokoro-82M-v1.1-zh-ONNX";
 const modelPath = resolve(process.env.TTS_MODELS_DIR || "models");
 const voicePath = resolve(modelPath, modelId, "voices");
-const voices = VOICE_CATALOG.filter(({ id }) => {
+const multilingual = multilingualEngine(modelPath);
+const voices = VOICE_CATALOG.filter(({ id, model }) => {
+  if (model === MULTILINGUAL_MODEL) return multilingual.installed;
   const pack = statSync(resolve(voicePath, `${id}.bin`), { throwIfNoEntry: false });
   return pack?.isFile() && pack.size === VOICE_PACK_BYTES;
 });
@@ -79,8 +82,12 @@ const server = createServer({
     json(response, 200, { ok: true });
     return;
   }
-  if (method === "GET" && url === "/v1/voices") {
-    json(response, 200, { voices });
+  const [path, query] = url.split("?");
+  if (method === "GET" && path === "/v1/voices") {
+    const filters = new URLSearchParams(query);
+    const selected = voices.filter(voice => ["language", "gender", "model"].every(key =>
+      !filters.has(key) || voice[key] === filters.get(key)));
+    json(response, 200, { voices: selected });
     return;
   }
   if (method !== "POST" || url !== "/v1/audio/speech") {
@@ -111,13 +118,17 @@ const server = createServer({
       json(response, 422, { error: "voice_unavailable" });
       return;
     }
-    const engine = typeof speaker === "string" ? tts : blendVoice(speaker);
+    const preset = getVoice(presets[0]);
+    const useMultilingual = preset.model === MULTILINGUAL_MODEL;
+    const engine = !useMultilingual && typeof speaker === "object" ? blendVoice(speaker) : tts;
     const options = { voice: speaker.a ?? speaker, speed };
     const audio = [];
     let sampleRate;
     for (const segment of speechSegments(input)) {
       if (response.destroyed) return;
-      const result = await engine.generate(segment, options);
+      const result = useMultilingual
+        ? await multilingual.generate(segment, speaker, speed, preset.language)
+        : await engine.generate(segment, options);
       audio.push(result.audio);
       sampleRate = result.sampling_rate;
     }

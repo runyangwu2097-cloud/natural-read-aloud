@@ -7,9 +7,13 @@ import { chooseVoice, parseVoice, readFavorites, readSettings, voiceKey, voiceLa
 import { VOICE_CATALOG } from "../src/voices.js";
 
 test("the built-in catalog has every voice supported by the pinned Kokoro runtime", () => {
+  const original = VOICE_CATALOG.filter(v => v.model === "kokoro-v1.1-zh");
+  assert.equal(new Set(VOICE_CATALOG.map(v => v.id)).size, 157);
+  assert.equal(parseVoice({ a: "af_maple", b: "af_heart", weight: 50 }), null);
+  assert.equal(parseVoice("jf_alpha"), "jf_alpha");
   const { voices } = new KokoroTTS(null, null);
-  assert.deepEqual(VOICE_CATALOG.map(({ id }) => id).sort(), Object.keys(voices).sort());
-  for (const voice of VOICE_CATALOG) {
+  assert.deepEqual(original.map(({ id }) => id).sort(), Object.keys(voices).sort());
+  for (const voice of original) {
     assert.equal(voice.language, voices[voice.id].language);
     assert.equal(voice.gender, voices[voice.id].gender.toLowerCase());
     assert.equal(parseVoice(voice.id), voice.id);
