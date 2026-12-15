@@ -6,9 +6,22 @@ import { loadConnection } from "./connection.js";
 const OFFSCREEN_URL = chrome.runtime.getURL("player.html");
 let commandQueue = Promise.resolve();
 
+function menuTitle(language) {
+  if (language === "zh") return "自然朗读";
+  if (language === "en") return "Natural Read Aloud";
+  return chrome.i18n.getMessage("appName");
+}
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && changes.uiLanguage) {
+    chrome.contextMenus.update("read", { title: menuTitle(changes.uiLanguage.newValue) });
+  }
+});
+
 chrome.runtime.onInstalled.addListener(async () => {
+  const { uiLanguage } = await chrome.storage.local.get("uiLanguage");
   await chrome.contextMenus.removeAll();
-  chrome.contextMenus.create({ id: "read", title: "自然朗读", contexts: ["selection"] });
+  chrome.contextMenus.create({ id: "read", title: menuTitle(uiLanguage), contexts: ["selection"] });
 });
 
 async function publish(state) {

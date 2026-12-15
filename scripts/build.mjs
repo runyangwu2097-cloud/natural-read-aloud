@@ -1,4 +1,4 @@
-import { chmod, copyFile, mkdir, readFile, unlink, writeFile } from "node:fs/promises";
+import { chmod, copyFile, cp, mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { build } from "esbuild";
 import { validateConnection } from "../src/connection.js";
@@ -19,6 +19,7 @@ if (connectionPath) {
   });
 }
 await writeFile(`${output}/manifest.json`, JSON.stringify(manifest, null, 2));
+await cp("src/_locales", `${output}/_locales`, { recursive: true });
 await copyFile("LICENSE", `${output}/LICENSE`);
 await Promise.all(
   ["player.html", "popup.html", "popup.css", "icon-16.png", "icon-32.png", "icon-48.png", "icon-128.png"]

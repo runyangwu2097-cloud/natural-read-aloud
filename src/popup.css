@@ -171,3 +171,25 @@ details label { display: block; margin: 8px 0 3px; }
 #profile dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 #profile .catalog-note { margin-top: 5px; }
 #profile .actions button:first-child { flex: 1; }
+
+.language-setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid #dbe5df;
+  color: #35584d;
+  font-size: 13px;
+}
+#ui-language {
+  font: inherit;
+  color: inherit;
+  background: white;
+  border: 1px solid #c8d4ce;
+  border-radius: 7px;
+  padding: 4px 6px;
+}
+html:lang(en) body { width: 380px; }
+html:lang(en) .catalog-select small { white-space: normal; overflow-wrap: anywhere; }
+html:lang(en) #trait-options span { min-width: 68px; }
