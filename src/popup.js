@@ -40,7 +40,7 @@ let catalogNotice = "连接语音服务器后可查看完整音色目录。";
 
 const picker = createVoicePicker({
   select: selectFromPicker,
-  preview: value => void send("preview", { voice: value }),
+  preview: (voice, text) => void send("preview", { voice, text, standard: Boolean(text) }),
   favorite: (value, saved) => void send("favorite", { voice: value, favorite: saved }),
   stop: () => void send("stop"),
 });

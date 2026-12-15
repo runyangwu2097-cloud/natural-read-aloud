@@ -140,7 +140,7 @@ details label { display: block; margin: 8px 0 3px; }
 }
 .catalog-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
   gap: 2px;
   align-items: center;
   min-height: 46px;
@@ -155,3 +155,19 @@ details label { display: block; margin: 8px 0 3px; }
 .catalog-empty { padding: 16px 6px; font-size: 13px; color: #546860; }
 #catalog-transport[hidden] { display: none; }
 #catalog-transport[data-phase="error"] .catalog-note { color: #88352e; }
+
+#traits { margin: 0; font-size: 13px; }
+#traits summary { overflow-wrap: anywhere; }
+#trait-options .catalog-filters { margin-top: 4px; align-items: center; }
+#trait-options button { padding-inline: 6px; }
+#clear-traits { min-height: 26px; padding: 0; }
+#voice-catalog:has(#traits[open]) > .catalog-filters { display: none; }
+.voice-tags { grid-row: 2; grid-column: 1 / -1; font-size: 11px; color: #35584d; padding: 0 4px 6px; }
+#voice-catalog:has(#profile:not([hidden])) > :not(#profile, #catalog-transport, .catalog-header) { display: none; }
+#profile { overflow-y: auto; padding: 4px; }
+#profile h3, #profile h4 { margin: 8px 0 2px; }
+#profile small { color: #546860; }
+#profile dl { display: grid; grid-template-columns: auto auto 1fr; gap: 4px 8px; font-size: 13px; }
+#profile dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+#profile .catalog-note { margin-top: 5px; }
+#profile .actions button:first-child { flex: 1; }

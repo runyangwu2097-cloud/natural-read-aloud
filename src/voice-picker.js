@@ -1,3 +1,5 @@
+import { setupTraits, showProfile } from "./profile-panel.js";
+import { matchesProfile, profileFor } from "./voice-profile.js";
 import { voiceKey, voiceLabel } from "./settings.js";
 import { GENDER_LABELS, getVoice, LANGUAGE_LABELS } from "./voices.js";
 
@@ -17,7 +19,7 @@ function describe(voice) {
     languages,
     genders,
     details: [...details, typeof voice === "string" ? voice : "融合音色"].join(" · "),
-    search: [name, ...info, ...ids, ...languages, ...genders, typeof voice === "string" ? "" : "融合音色"]
+    search: [name, ...Object.values(profileFor(voice)?.tags ?? {}), ...info, ...ids, ...languages, ...genders, typeof voice === "string" ? "" : "融合音色"]
       .join(" ").toLowerCase(),
   };
 }
@@ -37,6 +39,28 @@ export function createVoicePicker({ select, preview, favorite, stop }) {
   let view;
   let language;
   let gender;
+  let filters = {};
+  const panel = document.querySelector("#profile");
+  const resetTraits = setupTraits(values => {
+    filters = values;
+    if (dialog.open) render({ resetScroll: true });
+  });
+
+  function chooseVoice(voice) {
+    select(voice);
+    dialog.close();
+  }
+
+  function detailsFor(voice) {
+    const choices = new Set(data.voices.filter(entry => entry.available).map(entry => entry.voice));
+    showProfile({
+      voice, choices, action, preview, choose: chooseVoice,
+      back() {
+        panel.hidden = true;
+        results.querySelector(`[data-voice="${voice}"] [data-action="details"]`)?.focus();
+      },
+    });
+  }
 
   function action(text, label, handler) {
     const button = document.createElement("button");
@@ -53,10 +77,7 @@ export function createVoicePicker({ select, preview, favorite, stop }) {
     item.className = "catalog-row";
     item.dataset.voice = key;
     const label = voiceLabel(voice);
-    const choose = action("", label, () => {
-      select(voice);
-      dialog.close();
-    });
+    const choose = action("", label, () => chooseVoice(voice));
     choose.className = "catalog-select";
     choose.dataset.action = "select";
     choose.disabled = !available;
@@ -74,6 +95,20 @@ export function createVoicePicker({ select, preview, favorite, stop }) {
     listen.dataset.action = "preview";
     listen.disabled = !available;
     item.append(choose, listen);
+    const profile = profileFor(voice);
+    if (profile && available) {
+      const info = action("详情", "查看详情 " + label, () => detailsFor(voice));
+      info.className = "quiet";
+      info.dataset.action = "details";
+      item.append(info);
+      const tags = Object.values(profile.tags);
+      if (tags.length) {
+        const summary = document.createElement("small");
+        summary.textContent = tags.join(" · ");
+        summary.className = "voice-tags";
+        item.append(summary);
+      }
+    }
     if (voice !== "auto") {
       const saved = data.favoriteKeys.has(key);
       const caption = saved ? (view === "favorites" ? "移除" : "已收藏") : "收藏";
@@ -94,6 +129,7 @@ export function createVoicePicker({ select, preview, favorite, stop }) {
     const keywords = search.value.trim().toLowerCase().split(/\s+/);
     const items = view === "favorites" ? data.favorites : data.voices;
     const filtered = items.map(item => ({ ...item, metadata: describe(item.voice) }))
+      .filter(({ voice }) => matchesProfile(profileFor(voice), filters))
       .filter(({ metadata }) => (!language || metadata.languages.includes(language)) &&
         (!gender || metadata.genders.includes(gender)) &&
         keywords.every(word => metadata.search.includes(word)));
@@ -161,6 +197,8 @@ export function createVoicePicker({ select, preview, favorite, stop }) {
       gender = "";
       data = options;
       search.value = "";
+      panel.hidden = true;
+      resetTraits();
       updateButtons();
       dialog.showModal();
       render({ resetScroll: true });
