@@ -5,12 +5,14 @@ import { resolve } from "node:path";
 
 import { env } from "@huggingface/transformers";
 import { KokoroTTS } from "@uzen/kokoro-js";
-import { chooseVoice, VOICES } from "../src/settings.js";
+import { chooseVoice, parseVoice } from "../src/settings.js";
 import { speechSegments } from "../src/text.js";
+import { createVoiceBlender } from "./voice-blend.js";
 import { wav } from "./wav.js";
 
 const modelId = "onnx-community/Kokoro-82M-v1.1-zh-ONNX";
 const modelPath = resolve(process.env.TTS_MODELS_DIR || "models");
+const voicePath = resolve(modelPath, modelId, "voices");
 const tokenFile = process.env.TTS_API_TOKEN_FILE;
 const token = tokenFile ? readFileSync(tokenFile, "utf8").trim() : "";
 if (!/^[A-Za-z0-9_-]{32,}$/.test(token)) throw new Error("Set TTS_API_TOKEN_FILE to a strong token.");
@@ -27,8 +29,9 @@ env.useFSCache = false;
 const tts = await KokoroTTS.from_pretrained(modelId, {
   dtype: "fp32",
   device: "cpu",
-  voicePath: resolve(modelPath, modelId, "voices"),
+  voicePath,
 });
+const blendVoice = createVoiceBlender(tts, voicePath);
 let busy = false;
 
 function json(response, status, data, headers = {}) {
@@ -84,20 +87,22 @@ const server = createServer({
   try {
     const payload = await readInput(request);
     const input = typeof payload?.input === "string" ? payload.input.trim() : "";
-    const voice = payload?.voice ?? "auto";
+    const voice = parseVoice(payload?.voice ?? "auto");
     const speed = payload?.speed ?? 1;
-    if (!input || input.length > 600 || typeof voice !== "string" || !Object.hasOwn(VOICES, voice) ||
+    if (!input || input.length > 600 || !voice ||
         !Number.isFinite(speed) || speed < 0.75 || speed > 1.35) {
       request.resume();
       json(response, 400, { error: "invalid_input" });
       return;
     }
     const speaker = chooseVoice(input, voice);
+    const engine = typeof speaker === "string" ? tts : blendVoice(speaker);
+    const options = { voice: speaker.a ?? speaker, speed };
     const audio = [];
     let sampleRate;
     for (const segment of speechSegments(input)) {
       if (response.destroyed) return;
-      const result = await tts.generate(segment, { voice: speaker, speed });
+      const result = await engine.generate(segment, options);
       audio.push(result.audio);
       sampleRate = result.sampling_rate;
     }

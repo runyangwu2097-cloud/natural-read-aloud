@@ -1,4 +1,5 @@
 import { chooseVoice, IDLE } from "./settings.js";
+import { audioCacheKey, cachedAudio } from "./audio-cache.js";
 import { authorizedRequest } from "./connection.js";
 import { speechSegments } from "./text.js";
 
@@ -47,8 +48,26 @@ async function generate(segment, session, connection) {
     response = await request();
   }
   if (response.status === 401) throw new Error("访问令牌无效，请检查连接设置。");
+  if (response.status === 400 && typeof session.voice === "object") {
+    throw new Error("语音服务器无法合成融合音色，请检查服务版本。");
+  }
   if (!response.ok) throw new Error(`语音服务返回 HTTP ${response.status}，请重试。`);
-  return audio.decodeAudioData(await response.arrayBuffer());
+  return response.arrayBuffer();
+}
+
+async function audioFor(segment, session, connection) {
+  const key = await audioCacheKey(connection, segment, session.voice, session.speed).catch(() => null);
+  if (key) {
+    const cached = await cachedAudio(key)
+      .then(bytes => bytes ? audio.decodeAudioData(bytes) : null)
+      .catch(() => null);
+    if (cached) return cached;
+  }
+  session.controller.signal.throwIfAborted();
+  const bytes = await generate(segment, session, connection);
+  const decoded = await audio.decodeAudioData(key ? bytes.slice(0) : bytes);
+  if (key && !session.controller.signal.aborted) await cachedAudio(key, bytes).catch(() => {});
+  return decoded;
 }
 
 function schedule(buffer) {
@@ -82,7 +101,7 @@ async function read(text, settings, connection) {
     await audio.resume();
     let lastPlayback;
     for (const segment of speechSegments(text)) {
-      const result = await generate(segment, session, connection);
+      const result = await audioFor(segment, session, connection);
       if (current !== session) return;
       while (current === session && (session.paused || nextStart - audio.currentTime > 9)) {
         await new Promise(resolve => setTimeout(resolve, 100));
