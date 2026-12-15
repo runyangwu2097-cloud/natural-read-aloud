@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>自然朗读 · 普通话盲听</title>
+<style>
+* { box-sizing:border-box }
+body { margin:0; font:15px/1.6 system-ui,sans-serif; background:#f6f8f6; color:#192f2a }
+main { max-width:1020px; margin:auto; padding:28px 24px }
+header,nav,.player { display:flex; gap:10px; align-items:center; flex-wrap:wrap }
+header { justify-content:space-between }
+h1 { font-size:26px; margin:0 }
+p { color:#48625b; margin:8px 0 16px }
+button { font:inherit; color:#24534b; cursor:pointer; background:white; border:1px solid #b6cbc1; border-radius:7px; padding:5px 13px }
+button:hover { background:#e2eee7 }
+button[aria-pressed=true],#reveal { color:white; background:#24534b; border-color:#24534b }
+button:focus-visible { outline:3px solid #ba6f21; outline-offset:2px }
+section { margin:16px 0; background:#e5f0e9; border-radius:12px; padding:16px 20px }
+blockquote { font-size:18px; margin:0 0 12px }
+audio { flex:1; min-width:180px; height:40px }
+.player strong { min-width:80px }
+table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; white-space:nowrap }
+th,td { padding:7px 10px; border-bottom:1px solid #dce5de; text-align:right }
+th { color:#45615a; font-size:13px }
+td:first-child,th:first-child { text-align:left }
+tr.current { background:#def0e6 }
+td button { min-width:84px }
+.blind .metric { display:none }
+.wrap { overflow-x:auto }
+small { color:#536760 }
+summary { cursor:pointer; font-weight:600 }
+details { margin-top:18px }
+input { accent-color:#24534b }
+</style>
+<main class="blind">
+<header><h1>普通话音色盲听</h1><button id="reveal">揭晓音色和分析</button></header>
+<p>10 个音色 · 原速 1.0×　选一段文字，再依次点 A 到 J。勾选喜欢的声音，揭晓后可对照音色 ID。</p>
+<nav aria-label="试听场景"></nav>
+<section>
+<blockquote></blockquote>
+<div class="player"><strong id="now">样本 A</strong><audio controls></audio><button id="next">下一个</button></div>
+</section>
+<div class="wrap">
+<table>
+<thead><tr><th>样本</th><th class="metric">音色 ID</th><th class="metric">音高 Hz</th><th class="metric">起伏 半音</th><th class="metric">字/分</th><th class="metric">停顿 %</th><th class="metric">亮度 Hz</th><th class="metric">指标最近</th><th>喜欢</th></tr></thead>
+<tbody></tbody>
+</table>
+</div>
+<small>喜欢的标记仅在本次打开期间保留。分析取五段样音的中位数，切换场景只更换试听文本。</small>
+<details><summary>测量方法与局限</summary>
+<p>音高为有声帧基频中位数，语调起伏为第 90 和第 10 百分位间的半音跨度。字速包含句中停顿，去掉首尾静音和标点。停顿为相对峰值低于 −35 dB、持续至少 150 毫秒的内部静音占比。</p>
+<p>亮度采用活跃帧频谱质心的中位数，值高表示高频成分相对更多，受咬字影响。每项指标在 10 个声音中按标准差缩放，等权计算欧氏距离，分别在女声、男声中找最近邻。相近程度只反映这五个指标。自然度、口音和偏好请以试听为准。</p>
+</details>
+</main>
+<script>
+const study = /*DATA*/;
+const audio = document.querySelector("audio");
+const main = document.querySelector("main");
+const reveal = document.querySelector("#reveal");
+const labels = Object.keys(study.texts);
+let scene = labels[0];
+let current = 0;
+
+function choose(index, play) {
+  current = index;
+  const [letter, voice] = study.rows[index];
+  audio.src = "样音/" + voice + "-" + scene + ".wav";
+  document.querySelector("#now").textContent = "样本 " + letter;
+  document.querySelector("blockquote").textContent = study.texts[scene];
+  document.querySelectorAll("nav button").forEach(button => {
+    button.setAttribute("aria-pressed", button.textContent === scene);
+  });
+  document.querySelectorAll("tbody tr").forEach((row, i) => {
+    row.classList.toggle("current", i === index);
+    row.querySelector("button").setAttribute("aria-pressed", i === index);
+  });
+  if (play) audio.play().catch(error => {
+    if (error.name !== "AbortError") document.querySelector("#now").textContent = "请先解压文件";
+  });
+}
+
+for (const label of labels) {
+  const button = document.createElement("button");
+  button.textContent = label;
+  button.onclick = () => {
+    scene = label;
+    choose(current, true);
+  };
+  document.querySelector("nav").append(button);
+}
+
+study.rows.forEach(([letter, ...metrics], index) => {
+  const row = document.querySelector("tbody").insertRow();
+  const button = document.createElement("button");
+  button.textContent = "试听 " + letter;
+  button.onclick = () => choose(index, true);
+  row.insertCell().append(button);
+  for (const value of metrics) {
+    const cell = row.insertCell();
+    cell.className = "metric";
+    cell.textContent = value;
+  }
+  const mark = document.createElement("input");
+  mark.type = "checkbox";
+  mark.setAttribute("aria-label", "喜欢样本 " + letter);
+  row.insertCell().append(mark);
+});
+
+reveal.onclick = () => {
+  const hidden = main.classList.toggle("blind");
+  reveal.textContent = hidden ? "揭晓音色和分析" : "隐藏音色和分析";
+};
+document.querySelector("#next").onclick = () => choose((current + 1) % study.rows.length, true);
+choose(0, false);
+</script>
+</html>
