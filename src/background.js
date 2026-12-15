@@ -1,4 +1,6 @@
-import { DEFAULT_SETTINGS, IDLE, previewFor, readSettings } from "./settings.js";
+import {
+  DEFAULT_SETTINGS, IDLE, PREVIEW_LIMIT, parseVoice, previewFor, readFavorites, readSettings, voiceKey,
+} from "./settings.js";
 import { loadConnection } from "./connection.js";
 
 const OFFSCREEN_URL = chrome.runtime.getURL("player.html");
@@ -82,6 +84,16 @@ async function savedSettings() {
   return readSettings(await chrome.storage.local.get(DEFAULT_SETTINGS));
 }
 
+async function saveFavorite(value, favorite) {
+  const voice = parseVoice(value);
+  if (!voice || voice === "auto" || typeof favorite !== "boolean") return;
+  const { favoriteVoices } = await chrome.storage.local.get("favoriteVoices");
+  const favorites = readFavorites(favoriteVoices);
+  if (favorite) favorites.set(voiceKey(voice), voice);
+  else favorites.delete(voiceKey(voice));
+  await chrome.storage.local.set({ favoriteVoices: [...favorites.values()] });
+}
+
 chrome.contextMenus.onClicked.addListener(info => {
   if (info.menuItemId === "read") {
     void enqueue(async () => play(info.selectionText, await savedSettings()));
@@ -112,13 +124,23 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
     return;
   }
 
+  if (message.command === "favorite") {
+    void enqueue(() => saveFavorite(message.voice, message.favorite)).then(() => respond({ ok: true }));
+    return true;
+  }
   if (message.command === "preview" || message.command === "read") {
     void enqueue(async () => {
       const settings = await savedSettings();
-      const text = message.command === "preview"
-        ? previewFor(settings.voice)
-        : await selectionIn(message.tabId);
-      await play(text, settings);
+      if (message.command === "read") {
+        await play(await selectionIn(message.tabId), settings);
+        return;
+      }
+      const voice = message.voice === undefined ? settings.voice : parseVoice(message.voice);
+      const text = message.text === undefined ? previewFor(voice ?? "auto") : message.text;
+      if (!voice || typeof text !== "string" || !text.trim() || text.length > PREVIEW_LIMIT) {
+        throw new Error(`请输入 1 到 ${PREVIEW_LIMIT} 字的试听文本。`);
+      }
+      await play(text, { ...settings, voice });
     }).then(() => respond({ ok: true }));
     return true;
   }

@@ -36,7 +36,8 @@ select, button {
 select { padding: 4px 8px; }
 button { padding: 4px 12px; cursor: pointer; }
 button:hover { background: #eef3f0; }
-button:focus-visible, select:focus-visible, input:focus-visible {
+button:disabled { opacity: 0.55; cursor: default; }
+button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible {
   outline: 2px solid #287e69;
   outline-offset: 2px;
 }
@@ -45,17 +46,42 @@ button:focus-visible, select:focus-visible, input:focus-visible {
 .actions[hidden] { display: none; }
 .primary { flex: 1; background: #24534b; border-color: #24534b; color: #fff; }
 .primary:hover { background: #183d36; }
+#favorite { min-width: 60px; white-space: nowrap; }
+#favorite[aria-pressed="true"] { color: #24534b; background: #eaf2ed; }
+.voice-picker, .compare-voices, .cache-controls { display: grid; gap: 8px; }
+.voice-picker, .cache-controls { grid-template-columns: minmax(0, 1fr) auto; }
+.voice-picker select, .compare-voices select { width: 100%; min-width: 0; text-overflow: ellipsis; }
+.compare-voices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.compare-voices button { width: 100%; }
+#sample {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  resize: vertical;
+  min-height: 64px;
+  padding: 6px 8px;
+  border: 1px solid #c8d4ce;
+  border-radius: 7px;
+  color: inherit;
+  background: #fff;
+  font: inherit;
+}
+.blend-setting { margin: 8px 0; }
+.blend-setting label { margin-top: 0; }
+.blend-actions button { margin-top: 0; }
 #transport button { flex: 1; }
 details { margin-top: 12px; }
 summary { cursor: pointer; color: #35584d; }
 details label { display: block; margin: 8px 0 3px; }
-details input {
+#connection input, #cache-capacity {
   box-sizing: border-box;
   width: 100%;
+  min-width: 0;
   border: 1px solid #c8d4ce;
   border-radius: 7px;
   font: inherit;
   min-height: 32px;
   padding: 4px 8px;
 }
-details button { margin-top: 8px; }
+#connect, .compare-voices button { margin-top: 8px; }
+#cache-note, #cache-status { margin: 5px 0 0; font-size: 12px; color: #546860; }
