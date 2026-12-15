@@ -1,7 +1,10 @@
 export const VOICE_PACK_BYTES = 522_240;
 export const LEGACY_VOICE_IDS = ["zf_001", "zm_010", "af_maple", "af_sol", "bf_vale"];
 
-export const LANGUAGE_LABELS = { zh: "普通话", "en-us": "美式英语", "en-gb": "英式英语" };
+export const LANGUAGE_LABELS = {
+  ja: "日语", es: "西班牙语", fr: "法语", hi: "印地语", it: "意大利语", "pt-br": "巴西葡萄牙语",
+  zh: "普通话", "en-us": "美式英语", "en-gb": "英式英语",
+};
 export const GENDER_LABELS = { female: "女声", male: "男声" };
 
 // The pinned Kokoro v1.1 Chinese voice set has one pack for each number from 001 to 100.
@@ -11,7 +14,41 @@ const femaleNumbers = new Set([
   79, 83, 84, 85, 86, 87, 88, 90, 92, 93, 94, 99,
 ]);
 
-export const VOICE_CATALOG = [
+export const MULTILINGUAL_MODEL = "kokoro-v1.0";
+const languages = {
+  a: "en-us", b: "en-gb", e: "es", f: "fr", h: "hi", i: "it", j: "ja", p: "pt-br", z: "zh",
+};
+const names = {
+  af: "alloy aoede bella heart jessica kore nicole nova river sarah sky",
+  am: "adam echo eric fenrir liam michael onyx puck santa",
+  bf: "alice emma isabella lily",
+  bm: "daniel fable george lewis",
+  ef: "dora",
+  em: "alex santa",
+  ff: "siwis",
+  hf: "alpha beta",
+  hm: "omega psi",
+  if: "sara",
+  im: "nicola",
+  jf: "alpha gongitsune nezumi tebukuro",
+  jm: "kumo",
+  pf: "dora",
+  pm: "alex santa",
+  zf: "xiaobei xiaoni xiaoxiao xiaoyi",
+  zm: "yunjian yunxi yunxia yunyang",
+};
+
+const multilingual = Object.entries(names).flatMap(([prefix, list]) =>
+  list.split(" ").map(name => ({
+    id: prefix + "_" + name,
+    name: name[0].toUpperCase() + name.slice(1),
+    language: languages[prefix[0]],
+    gender: prefix[1] === "f" ? "female" : "male",
+    model: MULTILINGUAL_MODEL,
+  })),
+);
+
+const original = [
   ...Array.from({ length: 100 }, (_, index) => {
     const number = index + 1;
     const code = String(number).padStart(3, "0");
@@ -22,6 +59,11 @@ export const VOICE_CATALOG = [
   { id: "af_maple", name: "Maple", language: "en-us", gender: "female" },
   { id: "af_sol", name: "Sol", language: "en-us", gender: "female" },
   { id: "bf_vale", name: "Vale", language: "en-gb", gender: "female" },
+];
+
+export const VOICE_CATALOG = [
+  ...original.map(voice => ({ ...voice, model: "kokoro-v1.1-zh" })),
+  ...multilingual,
 ];
 
 const voiceById = new Map(VOICE_CATALOG.map(voice => [voice.id, voice]));

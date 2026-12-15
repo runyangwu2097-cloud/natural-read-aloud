@@ -75,7 +75,9 @@ function canUseVoice(value) {
 }
 
 function validSecondVoice(value) {
-  return value !== comparisonA && voiceLanguage(value) === voiceLanguage(comparisonA);
+  return value !== comparisonA &&
+    getVoice(value)?.model === getVoice(comparisonA).model &&
+    voiceLanguage(value) === voiceLanguage(comparisonA);
 }
 
 function showComparison() {
@@ -86,6 +88,8 @@ function showComparison() {
   voiceA.title = labelA;
   voiceB.title = labelB;
   listenA.disabled = !canUseVoice(comparisonA);
+  voiceB.disabled = ![...voiceIds].some(validSecondVoice);
+  voiceB.title = voiceB.disabled ? "当前模型和语言只有一种音色" : labelB;
   listenB.disabled = !canUseVoice(comparisonB);
   const canBlend = !listenA.disabled && !listenB.disabled;
   listenBlend.disabled = !canBlend;

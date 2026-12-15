@@ -24,8 +24,8 @@ download() (
 )
 
 catalog=$(node --input-type=module -e '
-  import { VOICE_CATALOG, VOICE_PACK_BYTES } from "./src/voices.js";
-  for (const { id } of VOICE_CATALOG) console.log(`${id} ${VOICE_PACK_BYTES}`);
+  import { VOICE_CATALOG, MULTILINGUAL_MODEL, VOICE_PACK_BYTES } from "./src/voices.js";
+  for (const { id, model } of VOICE_CATALOG) if (model !== MULTILINGUAL_MODEL) console.log(`${id} ${VOICE_PACK_BYTES}`);
 ')
 for file in config.json tokenizer.json tokenizer_config.json README.md onnx/model.onnx; do
   download "$file"

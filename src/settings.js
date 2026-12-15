@@ -14,7 +14,7 @@ export function parseVoice(value) {
   if (!value || typeof value !== "object") return null;
   const { a, b, weight } = value;
   const language = voiceLanguage(a);
-  if (!language || voiceLanguage(b) !== language || a === b ||
+  if (!language || getVoice(a).model !== getVoice(b)?.model || voiceLanguage(b) !== language || a === b ||
       !Number.isInteger(weight) || weight < 0 || weight > 100) return null;
   if (weight === 0) return b;
   if (weight === 100) return a;
@@ -64,5 +64,13 @@ export function previewFor(voice) {
   if (preset === "auto" || voiceLanguage(preset) === "zh") {
     return "读到一段有意思的文字时，可以停下来听一听。句子里的停顿，有时比文字本身更有意思。";
   }
-  return "Some stories are worth slowing down for. Take a moment, and listen to the way the words come together.";
+  const samples = {
+    ja: "今日はいい天気ですね。散歩に行きましょう。",
+    es: "Hoy hace buen tiempo. Vamos a dar un paseo.",
+    fr: "Il fait beau aujourd’hui. Allons nous promener.",
+    hi: "आज मौसम बहुत अच्छा है। चलिए घूमने चलते हैं।",
+    it: "Oggi è una bella giornata. Facciamo una passeggiata.",
+    pt: "Hoje o dia está lindo. Vamos passear.",
+  };
+  return samples[voiceLanguage(preset)] ?? "Some stories are worth slowing down for. Take a moment, and listen to the way the words come together.";
 }
