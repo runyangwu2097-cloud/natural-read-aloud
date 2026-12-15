@@ -1,0 +1,11 @@
+node_modules/
+models/
+extension/
+samples/
+.env
+.env.*
+*.pem
+*.key
+connection.json
+自然朗读.zip
+.DS_Store

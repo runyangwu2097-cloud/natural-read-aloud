@@ -1,0 +1,16 @@
+[Unit]
+Description=Natural Read Aloud Kokoro inference
+After=network.target
+
+[Service]
+WorkingDirectory=%h/natural-read-aloud
+ExecStart=%h/natural-read-aloud/runtime/node/bin/node server/index.js
+Environment=TTS_API_TOKEN_FILE=%h/.config/natural-read-aloud/token
+Environment=TTS_PORT=18733
+Restart=on-failure
+NoNewPrivileges=true
+UMask=0077
+MemoryMax=2500M
+
+[Install]
+WantedBy=default.target

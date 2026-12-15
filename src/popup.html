@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>自然朗读</title>
+    <link rel="stylesheet" href="popup.css">
+    <script src="popup.js" type="module"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <img src="icon-48.png" alt="" width="36" height="36">
+        <h1>自然朗读</h1>
+      </header>
+      <p id="status" role="status" aria-live="polite">选中文字后，右键选择「自然朗读」。</p>
+      <div class="setting">
+        <label for="voice">音色</label>
+        <select id="voice"></select>
+      </div>
+      <div class="setting">
+        <label for="speed">语速 <output for="speed" id="rate"></output></label>
+        <input id="speed" type="range" min="0.75" max="1.35" step="0.05" value="1">
+      </div>
+      <div class="actions">
+        <button id="read" class="primary" type="button">朗读选中文字</button>
+        <button id="preview" type="button">试听</button>
+      </div>
+      <div class="actions" id="transport" hidden>
+        <button id="toggle" type="button">暂停</button>
+        <button id="stop" type="button">停止</button>
+      </div>
+      <details id="connection">
+        <summary>语音服务器</summary>
+        <label for="server">服务地址</label>
+        <input id="server" type="url" placeholder="https://服务器地址">
+        <label for="token">访问令牌</label>
+        <input id="token" type="password" autocomplete="off" placeholder="输入访问令牌">
+        <button id="connect" type="button">连接</button>
+      </details>
+    </main>
+  </body>
+</html>

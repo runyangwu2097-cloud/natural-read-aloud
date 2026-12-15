@@ -1,0 +1,129 @@
+import { DEFAULT_SETTINGS, IDLE, previewFor, readSettings } from "./settings.js";
+import { loadConnection } from "./connection.js";
+
+const OFFSCREEN_URL = chrome.runtime.getURL("player.html");
+let commandQueue = Promise.resolve();
+
+chrome.runtime.onInstalled.addListener(async () => {
+  await chrome.contextMenus.removeAll();
+  chrome.contextMenus.create({ id: "read", title: "自然朗读", contexts: ["selection"] });
+});
+
+async function publish(state) {
+  await chrome.storage.session.set({ playback: state });
+  await chrome.action.setBadgeText({ text: { loading: "…", playing: "▶", paused: "Ⅱ", error: "!" }[state.phase] ?? "" });
+  await chrome.action.setBadgeBackgroundColor({ color: state.phase === "error" ? "#a03332" : "#24534b" });
+}
+
+async function playerExists() {
+  const contexts = await chrome.runtime.getContexts({
+    contextTypes: ["OFFSCREEN_DOCUMENT"],
+    documentUrls: [OFFSCREEN_URL],
+  });
+  return contexts.length > 0;
+}
+
+async function playerCommand(command, payload = {}) {
+  if (!await playerExists()) {
+    if (command !== "play") {
+      await publish(IDLE);
+      return;
+    }
+    await chrome.offscreen.createDocument({
+      url: "player.html",
+      reasons: ["AUDIO_PLAYBACK"],
+      justification: "在后台播放语音服务器生成的音频。",
+    });
+  }
+  await chrome.runtime.sendMessage({ target: "player", command, ...payload });
+}
+
+async function play(text, settings) {
+  const selected = text?.trim();
+  if (!selected) {
+    throw new Error("请先选中网页文字，再点击朗读。");
+  }
+  const connection = await loadConnection();
+  if (!connection) throw new Error("请在扩展面板中设置语音服务器。");
+  await playerCommand("play", { text: selected, settings, connection });
+}
+
+function readPageSelection() {
+  const active = document.activeElement;
+  if ((active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement) &&
+      active.type !== "password" && active.selectionStart !== null &&
+      active.selectionEnd > active.selectionStart) {
+    return active.value.slice(active.selectionStart, active.selectionEnd);
+  }
+  return window.getSelection()?.toString() ?? "";
+}
+
+async function selectionIn(tabId) {
+  if (!tabId) return "";
+  try {
+    const selections = await chrome.scripting.executeScript({
+      target: { tabId, allFrames: true },
+      func: readPageSelection,
+    });
+    return selections.find(({ result }) => result?.trim())?.result ?? "";
+  } catch {
+    throw new Error("此页面无法通过快捷键或面板读取。可在普通网页划词后右键朗读。");
+  }
+}
+
+function enqueue(action) {
+  commandQueue = commandQueue.then(action).catch(async error => {
+    await publish({ phase: "error", message: error.message });
+  });
+  return commandQueue;
+}
+
+async function savedSettings() {
+  return readSettings(await chrome.storage.local.get(DEFAULT_SETTINGS));
+}
+
+chrome.contextMenus.onClicked.addListener(info => {
+  if (info.menuItemId === "read") {
+    void enqueue(async () => play(info.selectionText, await savedSettings()));
+  }
+});
+
+chrome.commands.onCommand.addListener((command, tab) => {
+  if (command === "stop-reading") {
+    void enqueue(() => playerCommand("stop"));
+  } else if (command === "read-selection") {
+    void enqueue(async () => play(await selectionIn(tab?.id), await savedSettings()));
+  }
+});
+
+chrome.runtime.onMessage.addListener((message, sender, respond) => {
+  if (sender.id !== chrome.runtime.id || message.target !== "background") return;
+  if (message.command === "state" && sender.url === OFFSCREEN_URL) {
+    void publish(message.state);
+    return;
+  }
+
+  if (message.command === "close-player" && sender.url === OFFSCREEN_URL) {
+    void enqueue(async () => {
+      if (await playerExists() && await chrome.runtime.sendMessage({ target: "player", command: "is-idle" })) {
+        await chrome.offscreen.closeDocument();
+      }
+    });
+    return;
+  }
+
+  if (message.command === "preview" || message.command === "read") {
+    void enqueue(async () => {
+      const settings = await savedSettings();
+      const text = message.command === "preview"
+        ? previewFor(settings.voice)
+        : await selectionIn(message.tabId);
+      await play(text, settings);
+    }).then(() => respond({ ok: true }));
+    return true;
+  }
+  if (message.command === "toggle" || message.command === "stop") {
+    void enqueue(() => playerCommand(message.command)).then(() => respond({ ok: true }));
+    return true;
+  }
+});

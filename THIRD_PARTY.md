@@ -1,0 +1,8 @@
+# 第三方组件
+
+- [Kokoro-82M-v1.1-zh-ONNX](https://huggingface.co/onnx-community/Kokoro-82M-v1.1-zh-ONNX)。模型和音色文件按 Apache-2.0 发布，来源版本记录在 `scripts/fetch-model.sh`。发布包包含上游模型说明。
+- [@uzen/kokoro-js](https://github.com/uzen-zone/kokoro-js) 和 [Transformers.js](https://github.com/huggingface/transformers.js)。Apache-2.0。
+- [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) 和 [pinyin-pro](https://github.com/zh-lx/pinyin-pro)。MIT。
+- [phonemizer](https://github.com/xenova/phonemizer.js)。封装以 Apache-2.0 发布，包内使用 [eSpeak NG](https://github.com/espeak-ng/espeak-ng) 生成英语音素。上游源码和构建配置在链接的项目中。
+
+版本以 `package-lock.json` 为准。发行包包含依赖附带的许可证。
