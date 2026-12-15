@@ -1,11 +1,12 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { resolve } from "node:path";
 
 import { env } from "@huggingface/transformers";
 import { KokoroTTS } from "@uzen/kokoro-js";
 import { chooseVoice, parseVoice } from "../src/settings.js";
+import { VOICE_CATALOG, VOICE_PACK_BYTES } from "../src/voices.js";
 import { speechSegments } from "../src/text.js";
 import { createVoiceBlender } from "./voice-blend.js";
 import { wav } from "./wav.js";
@@ -13,6 +14,11 @@ import { wav } from "./wav.js";
 const modelId = "onnx-community/Kokoro-82M-v1.1-zh-ONNX";
 const modelPath = resolve(process.env.TTS_MODELS_DIR || "models");
 const voicePath = resolve(modelPath, modelId, "voices");
+const voices = VOICE_CATALOG.filter(({ id }) => {
+  const pack = statSync(resolve(voicePath, `${id}.bin`), { throwIfNoEntry: false });
+  return pack?.isFile() && pack.size === VOICE_PACK_BYTES;
+});
+const availableVoices = new Set(voices.map(({ id }) => id));
 const tokenFile = process.env.TTS_API_TOKEN_FILE;
 const token = tokenFile ? readFileSync(tokenFile, "utf8").trim() : "";
 if (!/^[A-Za-z0-9_-]{32,}$/.test(token)) throw new Error("Set TTS_API_TOKEN_FILE to a strong token.");
@@ -73,6 +79,10 @@ const server = createServer({
     json(response, 200, { ok: true });
     return;
   }
+  if (method === "GET" && url === "/v1/voices") {
+    json(response, 200, { voices });
+    return;
+  }
   if (method !== "POST" || url !== "/v1/audio/speech") {
     request.resume();
     json(response, 404, { error: "not_found" });
@@ -96,6 +106,11 @@ const server = createServer({
       return;
     }
     const speaker = chooseVoice(input, voice);
+    const presets = typeof speaker === "string" ? [speaker] : [speaker.a, speaker.b];
+    if (!presets.every(id => availableVoices.has(id))) {
+      json(response, 422, { error: "voice_unavailable" });
+      return;
+    }
     const engine = typeof speaker === "string" ? tts : blendVoice(speaker);
     const options = { voice: speaker.a ?? speaker, speed };
     const audio = [];

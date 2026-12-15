@@ -1,19 +1,12 @@
-export const VOICES = {
-  auto: "自动选择",
-  zf_001: "普通话 · 女声",
-  zm_010: "普通话 · 男声",
-  af_maple: "美式英语 · Maple",
-  af_sol: "美式英语 · Sol",
-  bf_vale: "英式英语 · Vale",
-};
+import { getVoice, LANGUAGE_LABELS } from "./voices.js";
 
 export const DEFAULT_SETTINGS = { voice: "auto", speed: 1 };
 export const IDLE = { phase: "idle", message: "选中文字后，右键选择「自然朗读」。" };
 export const PREVIEW_LIMIT = 120;
 
 export function voiceLanguage(voice) {
-  if (typeof voice !== "string" || voice === "auto" || !Object.hasOwn(VOICES, voice)) return null;
-  return voice.startsWith("z") ? "zh" : "en";
+  const language = getVoice(voice)?.language;
+  return language ? language.split("-")[0] : null;
 }
 
 export function parseVoice(value) {
@@ -32,14 +25,14 @@ export function voiceKey(voice) {
   return typeof voice === "string" ? voice : `${voice.a}|${voice.b}|${voice.weight}`;
 }
 
-function shortVoiceLabel(voice) {
-  return VOICES[voice].split(" · ").at(-1);
-}
-
 export function voiceLabel(voice) {
-  if (typeof voice === "string") return VOICES[voice];
+  if (voice === "auto") return "自动选择";
+  if (typeof voice === "string") {
+    const { name, language } = getVoice(voice);
+    return `${LANGUAGE_LABELS[language]} · ${name}`;
+  }
   const { a, b, weight } = voice;
-  return `融合 · ${shortVoiceLabel(a)} ${weight}% / ${shortVoiceLabel(b)} ${100 - weight}%`;
+  return `融合 · ${getVoice(a).name} ${weight}% / ${getVoice(b).name} ${100 - weight}%`;
 }
 
 export function readFavorites(values) {

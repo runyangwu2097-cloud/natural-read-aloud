@@ -64,7 +64,9 @@ try {
   await popup.locator("#stop").click();
   await popup.waitForFunction(() => document.querySelector("#status").textContent === "已停止。");
 
-  await popup.locator("#voice").selectOption("af_maple");
+  await popup.locator("#voice").click();
+  await popup.locator("#voice-search").fill("af_maple");
+  await popup.getByRole("button", { name: "美式英语 · Maple", exact: true }).click();
   await popup.locator("#preview").click();
   await shouldPlay();
   await popup.waitForFunction(() => document.querySelector("#status").textContent === "朗读结束。");

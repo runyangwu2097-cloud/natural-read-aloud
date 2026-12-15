@@ -12,12 +12,14 @@
       <header>
         <img src="icon-48.png" alt="" width="36" height="36">
         <h1>自然朗读</h1>
+        <button id="my-favorites" class="quiet" type="button" aria-haspopup="dialog">我的收藏</button>
       </header>
       <p id="status" role="status" aria-live="polite">选中文字后，右键选择「自然朗读」。</p>
       <div class="setting">
-        <label for="voice">音色</label>
+        <label id="voice-label" for="voice">音色</label>
         <div class="voice-picker">
-          <select id="voice"></select>
+          <button id="voice" class="voice-trigger" type="button" aria-haspopup="dialog"
+            aria-labelledby="voice-label voice-name"><span id="voice-name"></span></button>
           <button id="favorite" type="button" aria-label="收藏当前音色" aria-pressed="false">收藏</button>
         </div>
       </div>
@@ -37,13 +39,15 @@
         <summary>试听对比与融合</summary>
         <div class="compare-voices">
           <div>
-            <label for="voice-a">音色 A</label>
-            <select id="voice-a"></select>
+            <label id="voice-a-label" for="voice-a">音色 A</label>
+            <button id="voice-a" class="voice-trigger" type="button" aria-haspopup="dialog"
+              aria-labelledby="voice-a-label voice-a-name"><span id="voice-a-name"></span></button>
             <button id="listen-a" type="button">试听 A</button>
           </div>
           <div>
-            <label for="voice-b">音色 B</label>
-            <select id="voice-b"></select>
+            <label id="voice-b-label" for="voice-b">音色 B</label>
+            <button id="voice-b" class="voice-trigger" type="button" aria-haspopup="dialog"
+              aria-labelledby="voice-b-label voice-b-name"><span id="voice-b-name"></span></button>
             <button id="listen-b" type="button">试听 B</button>
           </div>
         </div>
@@ -80,5 +84,34 @@
         <button id="connect" type="button">连接</button>
       </details>
     </main>
+    <dialog id="voice-catalog" aria-labelledby="catalog-title">
+      <div class="catalog-header">
+        <h2 id="catalog-title">选择音色</h2>
+        <button id="close-catalog" class="quiet" type="button">关闭</button>
+      </div>
+      <div id="catalog-views" class="catalog-views" role="group" aria-label="音色视图">
+        <button type="button" data-view="all" aria-pressed="true">全部音色</button>
+        <button type="button" data-view="favorites" aria-pressed="false">我的收藏</button>
+      </div>
+      <input id="voice-search" type="search" aria-label="搜索名称或音色 ID" placeholder="搜索名称或音色 ID" autofocus>
+      <div class="catalog-filters" role="group" aria-label="语言与口音">
+        <button type="button" data-language="" aria-pressed="true">不限语言</button>
+        <button type="button" data-language="zh" aria-pressed="false">普通话</button>
+        <button type="button" data-language="en-us" aria-pressed="false">美式</button>
+        <button type="button" data-language="en-gb" aria-pressed="false">英式</button>
+      </div>
+      <div class="catalog-filters" role="group" aria-label="声音类型">
+        <button type="button" data-gender="" aria-pressed="true">不限声音</button>
+        <button type="button" data-gender="female" aria-pressed="false">女声</button>
+        <button type="button" data-gender="male" aria-pressed="false">男声</button>
+      </div>
+      <p id="catalog-notice" class="catalog-note" hidden></p>
+      <p id="catalog-count" class="catalog-note" role="status"></p>
+      <ul id="catalog-results" aria-label="音色结果"></ul>
+      <div id="catalog-transport" hidden>
+        <p id="catalog-playback" class="catalog-note" role="status"></p>
+        <button id="catalog-stop" class="quiet" type="button" hidden>停止</button>
+      </div>
+    </dialog>
   </body>
 </html>
